@@ -76,3 +76,28 @@ jobs:
 ```
 
 Optional inputs: `node_version`, `package_manager`, `tauri_dir`, `build_command`.
+
+### `rust-ci.yml`
+
+Checks a Cargo workspace on every pull request: `cargo fmt --check`, `cargo clippy`
+and `cargo test`, all with `--locked` so an unintended `Cargo.lock` change fails the run.
+Clippy warnings are shown but do not fail the run, because the `stable` toolchain floats and
+adds lints over time.
+
+```yaml
+# .github/workflows/ci.yml (in the consuming repo)
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    uses: 7thCode/actions-templates/.github/workflows/rust-ci.yml@main
+```
+
+Optional inputs: `os` (default `ubuntu-latest`), `apt_packages` (installed on Linux runners,
+e.g. the WebKitGTK packages a Tauri crate needs) and `cache_workspaces` (set it when the cargo
+target dir is not `./target`).
