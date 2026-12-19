@@ -1,0 +1,52 @@
+name: Rust CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: 'Runner label'
+        type: string
+        default: 'ubuntu-latest'
+      apt_packages:
+        description: 'Space-separated apt packages to install before building (Linux runners only)'
+        type: string
+        default: ''
+      cache_workspaces:
+        description: 'swatinem/rust-cache `workspaces` value ("<workspace> -> <target dir>"); set it when the cargo target dir is not ./target'
+        type: string
+        default: '. -> target'
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ${{ inputs.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ inputs.cache_workspaces }}
+
+      - name: Install apt packages
+        if: runner.os == 'Linux' && inputs.apt_packages != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ inputs.apt_packages }}
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
