@@ -77,6 +77,30 @@ jobs:
 
 Optional inputs: `node_version`, `package_manager`, `tauri_dir`, `build_command`.
 
+#### macOS signing and notarization
+
+Optional. Pass all five secrets to get a Developer ID signed and notarized `.app` and `.dmg`;
+the job verifies both before publishing. With none of them the build is unsigned (with a
+warning), and with only some of them it fails.
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | base64 of the "Developer ID Application" certificate and key (`.p12`) |
+| `APPLE_CERTIFICATE_PASSWORD` | password of the `.p12` |
+| `APPLE_API_ISSUER` | App Store Connect API issuer ID |
+| `APPLE_API_KEY_ID` | App Store Connect API key ID |
+| `APPLE_API_KEY_P8` | contents of `AuthKey_<id>.p8` |
+
+```yaml
+    secrets:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+```
+
 ### `rust-ci.yml`
 
 Checks a Cargo workspace on every pull request: `cargo fmt --check`, `cargo clippy`
