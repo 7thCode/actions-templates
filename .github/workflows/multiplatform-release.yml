@@ -32,15 +32,48 @@ on:
         description: 'Existing release tag to backfill assets onto (workflow_dispatch only)'
         type: string
         default: ''
+      create_draft_release:
+        description: 'Create the draft release once before building, so parallel uploads do not create separate drafts'
+        type: boolean
+        default: false
     secrets:
       GH_TOKEN:
         required: true
+      # macOS code signing and notarization. All optional: builds stay unsigned when omitted.
+      MAC_CSC_LINK:
+        required: false
+      MAC_CSC_KEY_PASSWORD:
+        required: false
+      APPLE_API_KEY_P8:
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
 
 permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    if: inputs.create_draft_release && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft release if missing
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          tags=$(gh api "repos/$REPO/releases" --paginate --jq '.[].tag_name')
+          if ! grep -Fxq "$TAG" <<< "$tags"; then
+            gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "${TAG#v}" --notes ""
+          fi
+
   build:
+    needs: prepare-release
+    # prepare-release is skipped unless requested; only a failure should stop the build
+    if: ${{ !cancelled() && needs.prepare-release.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +94,33 @@ jobs:
 
       - name: Typecheck and build
         run: ${{ inputs.build_command }}
+
+      # Export signing variables only when provided: empty values would break electron-builder.
+      # macOS only, because CSC_LINK would also be picked up for Windows signing.
+      - name: Set up macOS signing
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          S_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          S_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          S_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          S_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          S_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          export_env() {
+            if [ -n "$2" ]; then
+              { echo "$1<<__END__"; printf '%s\n' "$2"; echo "__END__"; } >> "$GITHUB_ENV"
+            fi
+          }
+          export_env CSC_LINK "$S_CSC_LINK"
+          export_env CSC_KEY_PASSWORD "$S_CSC_KEY_PASSWORD"
+          export_env APPLE_API_KEY_ID "$S_API_KEY_ID"
+          export_env APPLE_API_ISSUER "$S_API_ISSUER"
+          if [ -n "$S_API_KEY_P8" ]; then
+            key_file="$RUNNER_TEMP/apple-api-key.p8"
+            (umask 077; printf '%s\n' "$S_API_KEY_P8" > "$key_file")
+            export_env APPLE_API_KEY "$key_file"
+          fi
 
       # Tag pushes (v*) publish installers directly to a GitHub Release matching the tag.
       - name: Package and publish

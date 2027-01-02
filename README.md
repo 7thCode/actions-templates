@@ -51,6 +51,13 @@ All inputs (`node_version`, `package_manager`, `build_command`, `artifact_globs`
 `os_matrix` is a JSON array of runner labels (default: macOS, Windows and Linux).
 Set e.g. `os_matrix: '["macos-latest"]'` for an app that only runs on one platform.
 
+macOS signing and notarization are optional. Pass `MAC_CSC_LINK` (base64 `.p12`),
+`MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_P8` (contents of the `.p8`), `APPLE_API_KEY_ID`
+and `APPLE_API_ISSUER` under `secrets:`. When omitted, builds behave as before.
+
+Set `create_draft_release: true` when one release gets several assets (for example
+`electron-updater`'s dmg, zip and `latest-mac.yml`), so they land in a single draft.
+
 Pin `@main` to a tag (e.g. `@v1`) once this repo has releases, if a consuming
 project needs to freeze the workflow version.
 
